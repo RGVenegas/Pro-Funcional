@@ -2,7 +2,7 @@ import React, { FormEvent, useEffect, useState } from 'react';
 import { Search, Eye, UserPlus, QrCode, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import { StatusBadge } from '../shared/StatusBadge';
 import { addActivity, addMember, getMemberCheckIns, getMembers, getUserBookings, GymMember, recordQrCheckIn, subscribeToBookings, subscribeToMembers } from '../../data/gymStore';
-import { apiEnabled, hasToken, request } from '../../data/api';
+import { apiEnabled, hasToken, request, refreshServer } from '../../data/api';
 
 interface Member {
   id: string;
@@ -102,9 +102,14 @@ export function MembersList({ onViewMember, onViewRisk }: MembersListProps) {
       setCreateError('Ya existe un perfil con ese correo.');
       return;
     }
-    if (apiEnabled && hasToken()) {
+    if (apiEnabled) {
+      if (!hasToken()) {
+        setCreateError('Sesión no sincronizada con el servidor. Cierra sesión e ingresa nuevamente como Administrador.');
+        return;
+      }
       try {
         await request('/auth/register', 'POST', { name, email, password, plan: plan.toUpperCase() });
+        await refreshServer(true);
       } catch (error) {
         setCreateError((error as Error).message || 'No se pudo crear el perfil en el servidor.');
         return;

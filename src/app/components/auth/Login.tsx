@@ -40,7 +40,7 @@ export function Login({ onAuthenticated }: LoginProps) {
   const [formError, setFormError] = useState('');
   const copy = modeCopy[mode];
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get('email') ?? '').trim();
@@ -105,20 +105,18 @@ export function Login({ onAuthenticated }: LoginProps) {
     setIsSubmitted(true);
 
     if (apiEnabled) {
-      void (async () => {
-        try {
-          const res = await request('/auth/login', 'POST', { email: user.email, password: password || 'password123' });
-          if (res?.accessToken) {
-            setToken(res.accessToken);
-            await syncAndRefresh();
-          }
-        } catch (e) {
-          console.warn('Backend login skipped (offline or local account):', e);
+      try {
+        const res = await request('/auth/login', 'POST', { email: user.email, password: password || 'password123' });
+        if (res?.accessToken) {
+          setToken(res.accessToken);
+          await syncAndRefresh();
         }
-      })();
+      } catch (e) {
+        console.warn('Backend login skipped (offline or local account):', e);
+      }
     }
 
-    window.setTimeout(() => onAuthenticated(mode === 'staff' ? 'admin' : 'user', user), 450);
+    onAuthenticated(mode === 'staff' ? 'admin' : 'user', user);
   };
 
   const selectMode = (nextMode: AccessMode) => {
