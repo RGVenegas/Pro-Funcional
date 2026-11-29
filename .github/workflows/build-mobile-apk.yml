@@ -53,8 +53,8 @@ jobs:
 
       - name: Compilar Frontend Web (Vite)
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_MP_PUBLIC_KEY: ${{ vars.VITE_MP_PUBLIC_KEY }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://pro-funcional.onrender.com/api' }}
+          VITE_MP_PUBLIC_KEY: ${{ vars.VITE_MP_PUBLIC_KEY || 'APP_USR-94b0da71-7536-48d0-979f-764848198412' }}
         run: npm run build
 
       - name: Sincronizar Plataforma Android (Capacitor)
@@ -142,8 +142,8 @@ jobs:
 
       - name: Compilar Frontend Web (Vite)
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_MP_PUBLIC_KEY: ${{ vars.VITE_MP_PUBLIC_KEY }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://pro-funcional.onrender.com/api' }}
+          VITE_MP_PUBLIC_KEY: ${{ vars.VITE_MP_PUBLIC_KEY || 'APP_USR-94b0da71-7536-48d0-979f-764848198412' }}
         run: npm run build
 
       - name: Sincronizar Plataforma iOS (Capacitor)

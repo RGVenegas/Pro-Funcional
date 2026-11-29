@@ -1,0 +1,16 @@
+name: Keep Alive Render Backend
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-render:
+    name: Ping /api/v1/health en Render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Despertar y verificar salud del backend
+        run: |
+          curl -fsS --max-time 60 --retry 2 "https://pro-funcional.onrender.com/api/v1/health"
+          echo ""
