@@ -1,8 +1,9 @@
-import { processOfflineQueue, isOnline, getOfflineQueue, clearOfflineQueue } from './offlineQueue';
+import { processOfflineQueue, isOnline, getOfflineQueue } from './offlineQueue';
 
 const env = (import.meta as any).env || {};
 export const apiEnabled = true;
-const base = String(env.VITE_API_URL || '/api').replace(/\/$/, '');
+export const apiBase = String(env.VITE_API_URL || '/api').replace(/\/$/, '');
+const base = apiBase;
 let token = typeof sessionStorage === 'undefined' ? '' : sessionStorage.getItem('profuncional-token') || '';
 export let serverSnapshot: any = { members: [], bookings: [], blocks: [], activities: [], rewards: [] };
 
@@ -57,12 +58,19 @@ export async function request(path: string, method = 'GET', body?: unknown) {
     });
     if (!response.ok && response.status >= 502 && response.status <= 504) {
       window.dispatchEvent(new Event('profuncional-network-offline'));
-      throw new Error('Servidor backend no disponible.');
+      const err: any = new Error('Servidor backend no disponible.');
+      err.status = response.status;
+      throw err;
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (response.status === 401) { setToken(''); window.dispatchEvent(new Event('profuncional-session-expired')); }
-      throw new Error(Array.isArray(data.message) ? data.message.join('. ') : data.message || 'No se pudo completar la solicitud.');
+      if (response.status === 401 && path !== '/auth/login') {
+        setToken('');
+        window.dispatchEvent(new Event('profuncional-session-expired'));
+      }
+      const err: any = new Error(Array.isArray(data.message) ? data.message.join('. ') : data.message || 'No se pudo completar la solicitud.');
+      err.status = response.status;
+      throw err;
     }
     return data;
   } catch (err) {
@@ -78,11 +86,8 @@ let refreshing: Promise<void> | undefined;
 export async function testBackendConnection(): Promise<boolean> {
   if (!apiEnabled) return false;
   try {
-    const res = await fetch(`${base}/auth/me`, { method: 'GET' });
-    if (res.status !== 200 && res.status !== 401) {
-      return false;
-    }
-    return true;
+    const res = await fetch(`${base}/v1/health`, { method: 'GET' });
+    return res.ok;
   } catch {
     return false;
   }
@@ -98,15 +103,12 @@ export async function syncAndRefresh(): Promise<{ success: boolean; message: str
   }
 
   const queue = getOfflineQueue();
-  if (queue.length > 0) {
-    if (apiEnabled) {
-      try {
-        await processOfflineQueue(request);
-      } catch (e) {
-        console.warn('Network queue sync attempt skipped/failed:', e);
-      }
+  if (queue.length > 0 && apiEnabled) {
+    try {
+      await processOfflineQueue(request);
+    } catch (e) {
+      console.warn('Network queue sync attempt skipped/failed:', e);
     }
-    clearOfflineQueue();
   }
 
   if (apiEnabled && token) {
@@ -163,8 +165,8 @@ if (typeof window !== 'undefined') {
   if (apiEnabled) {
     const checkHealth = async () => {
       try {
-        const res = await fetch(`${base}/auth/me`, { method: 'GET' });
-        if (res.status !== 200 && res.status !== 401) {
+        const res = await fetch(`${base}/v1/health`, { method: 'GET' });
+        if (!res.ok) {
           throw new Error('Backend server is down');
         }
         if (lastKnownOnlineStatus !== true) {
@@ -179,7 +181,7 @@ if (typeof window !== 'undefined') {
       }
     };
     void checkHealth();
-    setInterval(checkHealth, 2000);
+    setInterval(checkHealth, 10000);
   }
 }
 

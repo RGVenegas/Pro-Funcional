@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { serial } from '../common/transaction';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateClinicalEvaluationDto } from './dto/clinical-evaluation.dto';
+import { CreateClinicalEvaluationDto, UpdateClinicalEvaluationDto } from './dto/clinical-evaluation.dto';
 
 @Injectable()
 export class ClinicalService {
@@ -87,10 +87,67 @@ export class ClinicalService {
     };
   }
 
+  async updateEvaluation(
+    patientId: string,
+    evalId: string,
+    dto: UpdateClinicalEvaluationDto,
+    professionalName = 'Staff',
+  ) {
+    return serial(this.prisma, async (tx) => {
+      const record = await tx.clinicalEvaluation.findUnique({ where: { id: evalId } });
+      if (!record || record.patientId !== patientId) {
+        throw new NotFoundException('Evaluación kinésica no encontrada');
+      }
+
+      const updated = await tx.clinicalEvaluation.update({
+        where: { id: evalId },
+        data: {
+          ...(dto.evaPain !== undefined ? { evaPain: dto.evaPain } : {}),
+          ...(dto.romDegrees !== undefined ? { romDegrees: dto.romDegrees } : {}),
+          ...(dto.jointOrArea !== undefined ? { jointOrArea: dto.jointOrArea } : {}),
+          ...(dto.subjective !== undefined ? { subjective: dto.subjective } : {}),
+          ...(dto.objective !== undefined ? { objective: dto.objective } : {}),
+          ...(dto.assessment !== undefined ? { assessment: dto.assessment } : {}),
+          ...(dto.plan !== undefined ? { plan: dto.plan } : {}),
+          ...(dto.physicalRestrictions !== undefined ? { physicalRestrictions: dto.physicalRestrictions } : {}),
+        },
+      });
+
+      const current = await tx.user.findUnique({ where: { id: patientId } });
+      if (current) {
+        const care: any = structuredClone(current.care || {});
+        const userUpdate: any = {};
+        if (care.routine) {
+          care.routine.status = 'draft';
+          delete care.routine.approvedAt;
+          delete care.routine.approvedBy;
+          userUpdate.care = care;
+        }
+        if (dto.physicalRestrictions !== undefined) {
+          userUpdate.physicalRestrictions = dto.physicalRestrictions;
+        }
+        if (Object.keys(userUpdate).length > 0) {
+          await tx.user.update({ where: { id: patientId }, data: userUpdate });
+        }
+        await tx.activityLog.create({
+          data: {
+            userId: patientId,
+            userName: current.name,
+            action: `actualizó evaluación kinésica (${updated.jointOrArea}) por ${professionalName}`,
+          },
+        });
+      }
+
+      return updated;
+    });
+  }
+
   async deleteEvaluation(patientId: string, evalId: string) {
     return serial(this.prisma, async (tx) => {
       const record = await tx.clinicalEvaluation.findUnique({ where: { id: evalId } });
-      if (!record) throw new NotFoundException('Evaluación kinésica no encontrada');
+      if (!record || record.patientId !== patientId) {
+        throw new NotFoundException('Evaluación kinésica no encontrada');
+      }
       await tx.clinicalEvaluation.delete({ where: { id: evalId } });
       return { success: true, message: 'Evaluación kinésica eliminada correctamente' };
     });

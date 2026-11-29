@@ -114,11 +114,12 @@ export function MembersList({ onViewMember, onViewRisk }: MembersListProps) {
         setCreateError((error as Error).message || 'No se pudo crear el perfil en el servidor.');
         return;
       }
+    } else {
+      addMember({ name, email, plan });
+      addActivity({ name, action: `perfil creado por administración (${plan})` });
     }
-    const newMember = addMember({ name, email, password, plan });
-    addActivity({ name, action: `perfil creado por administración (${plan})` });
     setMembers(getMembers());
-    setSearchQuery(newMember.name);
+    setSearchQuery(name);
     setCreateError('');
     setIsCreateOpen(false);
     formElement.reset();

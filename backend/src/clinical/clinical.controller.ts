@@ -1,7 +1,7 @@
-import { ForbiddenException, Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ForbiddenException, Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ClinicalService } from './clinical.service';
-import { CreateClinicalEvaluationDto } from './dto/clinical-evaluation.dto';
+import { CreateClinicalEvaluationDto, UpdateClinicalEvaluationDto } from './dto/clinical-evaluation.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -41,11 +41,32 @@ export class ClinicalController {
     return this.clinicalService.getPatientHistory(userId);
   }
 
-  @Post('evaluations/:patientId/:evalId')
+  @Patch('evaluations/:patientId/:evalId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN, Role.KINESIOLOGO)
+  @ApiOperation({ summary: 'Actualizar una evaluación clínica SOAP existente' })
+  updateEvaluation(
+    @Param('patientId') patientId: string,
+    @Param('evalId') evalId: string,
+    @GetUser('name') professionalName: string,
+    @Body() dto: UpdateClinicalEvaluationDto,
+  ) {
+    return this.clinicalService.updateEvaluation(patientId, evalId, dto, professionalName);
+  }
+
+  @Delete('evaluations/:patientId/:evalId')
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN, Role.KINESIOLOGO)
   @ApiOperation({ summary: 'Eliminar una evaluación clínica SOAP' })
   deleteEvaluation(@Param('patientId') patientId: string, @Param('evalId') evalId: string) {
+    return this.clinicalService.deleteEvaluation(patientId, evalId);
+  }
+
+  @Post('evaluations/:patientId/:evalId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN, Role.KINESIOLOGO)
+  @ApiOperation({ summary: 'Eliminar una evaluación clínica SOAP (compatibilidad POST)' })
+  deleteEvaluationLegacy(@Param('patientId') patientId: string, @Param('evalId') evalId: string) {
     return this.clinicalService.deleteEvaluation(patientId, evalId);
   }
 }

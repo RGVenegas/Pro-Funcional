@@ -9,8 +9,8 @@ export const OfflineStatusBanner: React.FC = () => {
   const [syncedMessage, setSyncedMessage] = useState<string | null>(null);
   const [syncState, setSyncState] = useState<'idle' | 'evaluating' | 'success' | 'failed'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const evalTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const evalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasOfflineRef = useRef<boolean>(!isOnline());
 
   const showTemporarySuccess = (msg: string) => {

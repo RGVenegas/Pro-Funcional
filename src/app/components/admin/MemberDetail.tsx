@@ -1,6 +1,7 @@
 import { addClinicalEvaluation, updateClinicalEvaluation, deleteClinicalEvaluation, updateMember } from '../../data/operations';
 import { careAction } from '../../data/careStore';
 import { CarePanel } from '../shared/CarePanel';
+import { StatusBadge } from '../shared/StatusBadge';
 import { getUserBookings } from '../../data/gymStore';
 import { today, calculatePlanCycle, formatDate } from '../../data/dates';
 import React, { useEffect, useState } from 'react';

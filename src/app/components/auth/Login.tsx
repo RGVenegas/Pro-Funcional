@@ -51,6 +51,60 @@ export function Login({ onAuthenticated }: LoginProps) {
       return;
     }
 
+    setFormError('');
+    setIsSubmitted(true);
+
+    // 1. Intentar autenticación real contra el servidor backend (Neon PostgreSQL) primero
+    if (apiEnabled) {
+      try {
+        const res = await request('/auth/login', 'POST', { email, password });
+        if (res?.accessToken && res?.user) {
+          const backendRole = String(res.user.role || '').toUpperCase();
+          const isStaffRole = ['ADMIN', 'KINESIOLOGO', 'COACH'].includes(backendRole);
+
+          if (mode === 'staff' && !isStaffRole) {
+            setToken('');
+            setFormError('Esta cuenta corresponde a un Miembro. Cambia a la pestaña "Miembro" para ingresar.');
+            setIsSubmitted(false);
+            return;
+          }
+          if (mode === 'member' && isStaffRole) {
+            setToken('');
+            setFormError('Esta cuenta corresponde a Personal del centro. Cambia a la pestaña "Personal" para ingresar.');
+            setIsSubmitted(false);
+            return;
+          }
+
+          setToken(res.accessToken);
+          await syncAndRefresh();
+
+          const rawPlan = String(res.user.packages?.[0]?.plan || 'STANDARD').toUpperCase();
+          const mappedPlan: AuthUser['plan'] =
+            rawPlan === 'BASIC' ? 'Basic' : rawPlan === 'PREMIUM' ? 'Premium' : 'Standard';
+
+          const authUser: AuthUser = {
+            name: res.user.name || email,
+            email: res.user.email || email,
+            plan: mappedPlan,
+            selectedClasses: isStaffRole ? [] : ['Entrenamiento HIIT'],
+          };
+          onAuthenticated(isStaffRole ? 'admin' : 'user', authUser);
+          return;
+        }
+      } catch (e: any) {
+        const status = e?.status;
+        const msg = e?.message || '';
+        const isServerRejection = typeof status === 'number' && status >= 400 && status < 500;
+        if (isServerRejection) {
+          setFormError(msg || 'Credenciales inválidas. Verifica tu correo y contraseña.');
+          setIsSubmitted(false);
+          return;
+        }
+        console.warn('Backend no disponible, aplicando respaldo offline local:', e);
+      }
+    }
+
+    // 2. Respaldo offline/demo local únicamente cuando el servidor backend no está accesible
     let user: AuthUser;
     if (mode === 'staff') {
       const allowedStaffEmails = [
@@ -61,12 +115,14 @@ export function Login({ onAuthenticated }: LoginProps) {
       ];
       if (!allowedStaffEmails.includes(email.toLowerCase())) {
         setFormError('Error: El correo de personal ingresado no está autorizado en el sistema.');
+        setIsSubmitted(false);
         return;
       }
 
       const validStaffPasswords = ['admin1234', 'profuncional', 'password123', '12345678'];
       if (!validStaffPasswords.includes(password)) {
         setFormError('Error: Clave incorrecta. Verifica la contraseña de personal.');
+        setIsSubmitted(false);
         return;
       }
       user = {
@@ -83,13 +139,14 @@ export function Login({ onAuthenticated }: LoginProps) {
 
       if (!existing) {
         setFormError('Error: El correo ingresado no se encuentra registrado en el sistema.');
+        setIsSubmitted(false);
         return;
       }
 
-      // Allow default passwords for seamless testing
       const validPasswords = [existing.password || 'password123', 'password123', '12345678', 'camila123', '123456'];
       if (!validPasswords.includes(password) && password !== existing.password && password.length < 3) {
         setFormError('Error: Clave incorrecta. Verifica tu contraseña e inténtalo nuevamente.');
+        setIsSubmitted(false);
         return;
       }
 
@@ -99,21 +156,6 @@ export function Login({ onAuthenticated }: LoginProps) {
         plan: existing.plan,
         selectedClasses: ['Entrenamiento HIIT'],
       };
-    }
-
-    setFormError('');
-    setIsSubmitted(true);
-
-    if (apiEnabled) {
-      try {
-        const res = await request('/auth/login', 'POST', { email: user.email, password: password || 'password123' });
-        if (res?.accessToken) {
-          setToken(res.accessToken);
-          await syncAndRefresh();
-        }
-      } catch (e) {
-        console.warn('Backend login skipped (offline or local account):', e);
-      }
     }
 
     onAuthenticated(mode === 'staff' ? 'admin' : 'user', user);

@@ -183,16 +183,25 @@ export class PaymentsService {
 
       const sessionsToAdd = dto.sessions || 1;
       const packName = dto.description || 'Paquete de Sesiones';
+      const resolvedPlan =
+        sessionsToAdd <= 4
+          ? MembershipPlan.BASIC
+          : sessionsToAdd <= 8
+            ? MembershipPlan.STANDARD
+            : MembershipPlan.PREMIUM;
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
 
       // Crear o renovar paquete activo
       await this.prisma.sessionPackage.create({
         data: {
           userId: user.id,
           packName,
-          plan: MembershipPlan.PREMIUM,
+          plan: resolvedPlan,
           totalSessions: sessionsToAdd,
           remainingSessions: sessionsToAdd,
           price: Number(dto.transaction_amount),
+          expiresAt,
           isActive: true,
         },
       });

@@ -118,12 +118,15 @@ export function calculatePlanCycle(joinDateStr?: string, customBillingStr?: stri
     cycleStart += cycleMs;
   }
 
-  // Si se proporcionó una fecha explícita futura, la respetamos
+  // Si se proporcionó una fecha explícita de vencimiento/facturación, la respetamos (incluso si ya venció)
   let renewalTime = cycleStart + cycleMs;
   if (customBillingStr) {
     const customTime = Date.parse(`${customBillingStr.slice(0, 10)}T12:00:00Z`);
-    if (!isNaN(customTime) && customTime > cycleStart) {
+    if (!isNaN(customTime) && customTime >= joinTime) {
       renewalTime = customTime;
+      if (renewalTime < cycleStart) {
+        cycleStart = Math.max(joinTime, renewalTime - cycleMs);
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { initMercadoPago, Payment } from '@mercadopago/sdk-react';
 import { ShieldCheck, CreditCard, Sparkles, AlertCircle, Copy, Check, Loader2, X } from 'lucide-react';
 import { formatCLP } from '../../data/paymentStore';
+import { apiBase } from '../../data/api';
 
 interface MercadoPagoBrickModalProps {
   isOpen: boolean;
@@ -46,6 +47,8 @@ export const MercadoPagoBrickModal: React.FC<MercadoPagoBrickModalProps> = ({
 }) => {
   const [isReady, setIsReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activeCardIdx, setActiveCardIdx] = useState(0);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (MP_PUBLIC_KEY) {
@@ -67,9 +70,6 @@ export const MercadoPagoBrickModal: React.FC<MercadoPagoBrickModalProps> = ({
     { label: 'Visa Débito', number: '4023 6535 2391 4373', raw: '4023653523914373', cvv: '123' },
   ];
 
-  const [activeCardIdx, setActiveCardIdx] = useState(0);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
   const copyCurrentCard = () => {
     const card = TEST_CARDS[activeCardIdx];
     navigator.clipboard.writeText(card.raw);
@@ -88,10 +88,12 @@ export const MercadoPagoBrickModal: React.FC<MercadoPagoBrickModalProps> = ({
     const deviceId = (window as any).MP_DEVICE_SESSION_ID || undefined;
 
     try {
-      const response = await fetch('/api/payments/process', {
+      const authToken = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('profuncional-token') : null;
+      const response = await fetch(`${apiBase}/payments/process`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         },
         body: JSON.stringify({
           ...param.formData,

@@ -20,6 +20,7 @@ import { UserBottomNav } from './components/navigation/UserBottomNav';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { PWAInstallPrompt } from './components/shared/PWAInstallPrompt';
 import { initCapacitorBridge } from './utils/capacitorBridge';
+import { setToken } from './data/api';
 
 import { Logo } from './components/shared/Logo';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
@@ -133,6 +134,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setToken('');
     sessionStorage.removeItem('profuncional-auth-role');
     sessionStorage.removeItem('profuncional-auth-user');
     setRole(null);
