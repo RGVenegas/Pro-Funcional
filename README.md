@@ -1,301 +1,195 @@
 # ProFuncional — Ecosistema de Gestión Kinésico-Deportiva
 
-Ecosistema digital integral compuesto por un **Programa de Escritorio (PC)** para la administración, kinesiólogos y entrenadores del centro, y una **App Móvil (Web & Nativa iOS/Android)** para pacientes y alumnos. Conecta la kinesiología y la rehabilitación física con el entrenamiento funcional, gestionando citas, fichas clínicas evolutivas (metodología SOAP, dolor EVA 1-10, movilidad ROM °), políticas de cancelación de 3h, recordatorios de asistencia in-app, accesibilidad universal (WCAG 2.1 AA) y arquitectura en la nube sobre AWS.
+Ecosistema digital integral compuesto por una **Plataforma Web (PC)** para la administración, kinesiólogos, entrenadores y pacientes del centro, y una **App Móvil exclusiva para Miembros (Android APK / PWA iOS)** enfocada en autogestión de reservas, evolución clínica y credencial QR.
+
+Conecta la rehabilitación kinésica con el entrenamiento funcional gestionando citas con aislamiento transaccional `Serializable`, fichas clínicas evolutivas (SOAP, dolor EVA 1–10, movilidad articular ROM `0°–360°`), propagación de restricciones físicas al entrenador, regla de cancelación/reagendamiento de **3 horas**, pagos embebidos con **Mercado Pago**, notificaciones **Web Push (VAPID)** y soporte offline.
 
 ---
 
-## 🛠️ Arquitectura y Stack Tecnológico
+## 🌐 Arquitectura de Producción Actual
 
-### 💻 Frontend (Programa PC & App Móvil)
+| Capa | Plataforma | Rol |
+| :--- | :--- | :--- |
+| **Frontend Web / PWA** | **Vercel** ([`vercel.json`](./vercel.json)) | Despliegue automático desde `main` con HTTPS, SPA fallback y Service Worker (`/sw.js`). |
+| **Backend API REST** | **Render** ([`render.yaml`](./render.yaml)) | Servicio Node.js/NestJS en región **Ohio (US East)** con HTTPS automático (`https://pro-funcional.onrender.com/api`). |
+| **Base de Datos** | **Neon Cloud PostgreSQL** | Base de datos relacional PostgreSQL SSL (`us-east-2`, co-localizada con Render) administrada con Prisma ORM 5. |
+| **App Móvil (Android / iOS)** | **Capacitor 8 + GitHub Actions** | Compilación automática del instalador público `ProFuncional-Android.apk` y bundle `ProFuncional-PlayStore.aab` conectados por HTTPS al backend en Render. |
+| **Keep-Alive & CI** | **GitHub Actions** ([`.github/workflows/`](./.github/workflows/)) | Validación continua de frontend/backend, compilación móvil y ping periódico a `/api/v1/health`. |
 
-- **Framework & Lenguaje**: React 18 + TypeScript
-- **Bundler & Tooling**: Vite 6
-- **Estilos & Branding**: Tailwind CSS v4 (Identidad Verde Limón `#00E676` / `#00B4D8`) + Radix UI + Lucide Icons
-- **Responsividad & Safe Areas**: Layout Mobile-First, Insets de Safe Area (`env(safe-area-inset-bottom/top)`), fuentes de 16px en inputs (evita auto-zoom en iOS Safari).
-- **Accesibilidad (a11y)**: Targets táctiles amplios (≥44x44px), anillos de enfoque visual (`:focus-visible`), atributos ARIA (`role="dialog"`, `role="alert"`, `aria-label`).
-- **Gráficos & Métricas**: Recharts (Curvas de dolor EVA y movilidad ROM °).
-- **Empaquetado Nativo**: Capacitor (Ionic) preparado para generación de APK (Android) e IPA (iOS).
-
-### ⚙️ Backend (API REST & Servidor)
-
-- **Framework**: NestJS (Node.js / TypeScript)
-- **Base de Datos & ORM**: PostgreSQL gestionado (AWS RDS / Supabase) con Prisma ORM.
-- **Seguridad & Autenticación**: JWT Auth + AWS Secrets Manager / KMS + IAM Execution Role de menor privilegio.
-- **Documentación API**: Swagger OpenAPI 3.0 interactivo.
-
-### ☁️ Infraestructura & Nube (AWS & IaC)
-
-- **Infraestructura como Código (IaC)**: Terraform (Módulos VPC, ALB, ECS Fargate, RDS PostgreSQL, Secrets Manager, S3, CloudFront).
-- **Backend Serverless**: Cluster ECS Fargate (subredes privadas, health checks en `/api/v1/health`, CloudWatch Logs).
-- **Frontend CDN**: AWS S3 Bucket + Amazon CloudFront CDN con invalidación de caché instantánea.
-- **Pipelines CI/CD**: GitHub Actions automatizados en `.github/workflows/`.
+> **Separación de accesos PC vs. App Móvil:**
+> - **Web en PC (Vercel):** permite acceso tanto de **Miembros / Pacientes** como de **Personal / Administración** (`ADMIN`, `KINESIOLOGO`, `COACH`), e incluye el botón y QR para descargar la app móvil.
+> - **App Móvil instalada (APK Android / PWA móvil):** es **exclusiva para Miembros / Pacientes** (oculta la pestaña de Personal, bloquea acceso administrativo en el teléfono y oculta los avisos de descarga de app).
 
 ---
 
-## 📋 Módulos e Historias de Usuario Implementadas (HU-01 a HU-19)
+## 🛠️ Stack Tecnológico
 
-### 💻 Programa PC (Staff / Kinesiólogos / Entrenadores / Administradores)
+### 💻 Frontend & Móvil
+- **Framework & Lenguaje:** React 18 + TypeScript + Vite 6
+- **Estilos & UI:** Tailwind CSS v4 (Identidad `#00E676` / `#00B4D8`) + Radix UI + Lucide Icons
+- **Gráficos Clínicos:** Recharts (curvas evolutivas de dolor EVA y rango articular ROM °)
+- **Resiliencia & Móvil:** PWA instalable con cola FIFO offline (`src/app/data/offlineQueue.ts`), credencial QR (`qrcode.react`) y empaquetado nativo Android/iOS con **Capacitor 8** (`com.profuncional.app`)
+- **Accesibilidad (WCAG 2.1 AA):** Safe Areas (`env(safe-area-inset-*)`), inputs ≥ 16px en iOS, áreas táctiles ≥ 44×44px (`.touch-target-44`) y atributos ARIA
 
-- **HU-01 · Configuración de Agenda & Bloques**: Definición interactiva de franjas horarias y capacidades por hora.
-- **HU-02 · Parrilla Diaria y Marcado de Asistencia**: Gestión en tiempo real de citas con marcado de *"Asistió"* o *"No-Show"*.
-- **HU-05 · Ficha Clínica Evolutiva (SOAP, EVA, ROM)**: Registro médico estructurado con notas SOAP, slider de dolor EVA (1-10) y movilidad articular ROM en grados (°).
-- **HU-07 · Alertas de Restricciones Médicas**: Pautas clínicas kinésicas visibles automáticamente para entrenadores de gimnasio.
-- **HU-10 · Dashboard de Métricas & No-Show**: Indicadores de ocupación, saldos de paquetes y porcentaje de ausentismo.
-
-### 📱 App Móvil (Pacientes / Alumnos) 
-
-- **HU-03 / HU-03.b · Agendamiento Autónomo & Tema Verde Limón**: Catálogo de horas disponibles, reserva en 1 clic y branding institucional.
-- **HU-04 / HU-04.b · Cancelación (Regla 3h) y Reagendamiento**:
-  - Reagendamiento sin costo ni descuento de saldo a nuevos bloques disponibles (con $\ge 3\text{h}$ de anticipación).
-  - Cancelación con **regla de 3 horas**: Reembolso automático (+1 sesión) si es $\ge 3\text{h}$, o liberación sin reembolso si es $< 3\text{h}$.
-- **HU-06 · Gráficos de Evolución Kinésica**: Visualización interactiva del descenso del dolor y ganancia de movilidad.
-- **HU-11 · Recordatorio In-App de Confirmación de Asistencia**: Banner interactivo de confirmación previa.
-
-### ☁️ Infraestructura Nube, Accesibilidad & UX
-
-- **HU-12 · Despliegue Backend en AWS**: Docker multi-stage, ECS Fargate, ALB y CloudWatch Logs.
-- **HU-13 · Gestión Segura de Secretos**: AWS Secrets Manager, cifrado KMS e inyección en runtime.
-- **HU-14 · Base de Datos Gestionada RDS PostgreSQL**: Subredes privadas, SG 5432, SSL mandatory y respaldos PITR.
-- **HU-15 · CI/CD para Frontend y Backend**: Integración continua en GitHub Actions.
-- **HU-16 · Spike de Arquitectura e Infraestructura**: Estudio comparativo de costos (100, 1K y 10K usuarios) ECS vs Lambda vs EC2 consolidado en [`docs/spike-infraestructura-costes.md`](<file:///d:/Codigos%20de%20prueba/Pro-Funcional/docs/spike-infraestructura-costes.md>).
-- **HU-17 · Mobile-First & Breakpoints**: Safe Areas nativas (`safe-area-inset`), prevención de auto-zoom en iOS Safari (fuentes 16px) y cero desbordamiento horizontal.
-- **HU-18 · Interacciones Táctiles y Accesibilidad (a11y)**: Targets táctiles ≥44x44px (`.touch-target-44`), focus rings visuales y semántica ARIA completa (`role="dialog"`, `role="alert"`).
-- **HU-19 · Cuadrícula de Horarios Responsiva**: Conmutador táctil de vistas entre **"Vista Carrusel de Días"** (grid horizontal) y **"Vista Lista Compacta"** (stream vertical para smartphones de 360px).
-
-### 💳 Sprint 5 — Pasarela de Pagos Mercado Pago Checkout API (HU-20 a HU-26)
-
-- **HU-20 · Checkout API On-Site (Payment Bricks)**: Modal nativo de pago embebido (`@mercadopago/sdk-react`) con selector interactivo de tarjetas sandbox y sin redirecciones externas.
-- **HU-21 · Procesamiento Transaccional vía Orders API en Backend**: Cobro automatizado en NestJS con endpoint oficial `POST /v1/orders`, idempotencia garantizada (`X-Idempotency-Key`) y autenticación segura con Access Token.
-- **HU-22 · Soporte Dinámico Multitarjeta (Crédito, Débito y Prepago)**: Mapeo automático de métodos a `debvisa` / `debmaster` fijando 1 cuota para débito/prepago y soporte de 1 a 12 cuotas para tarjetas de crédito.
-- **HU-23 · Homologación y Simulación de Pruebas de Calidad**: Validación y mapeo amigable en español de escenarios oficiales de prueba (`APRO`, `OTHE`, `CONT`, `CALL`, `FUND`, `SECU`, etc.) alcanzando 98/100 de calidad técnica.
-- **HU-24 · Perfilamiento de Seguridad y Device Fingerprinting**: Captura de `MP_DEVICE_SESSION_ID` con `security.js` y cabecera oficial `X-Meli-Session-Id` para prevención de fraude y certificación de SDK Frontend.
-- **HU-25 · Sincronización de Webhooks y Notificaciones**: Endpoint de recepción `/api/payments/webhook` con firma criptográfica `MP_WEBHOOK_SECRET` y respuestas HTTP 200 OK.
-- **HU-26 · Acreditación Automática de Sesiones y Auditoría en BD**: Creación inmediata de paquetes de sesiones en PostgreSQL (Neon) y registro de trazabilidad en `ActivityLog` tras aprobación de pago.
+### ⚙️ Backend (API REST)
+- **Framework:** NestJS 10 + TypeScript (puerto por defecto `3001`, prefijo global `/api`)
+- **Persistencia:** Prisma ORM 5 + PostgreSQL (Neon Cloud), transacciones `Serializable` con reintento ante conflictos `P2034`
+- **Seguridad:** Autenticación JWT (`JwtAuthGuard`), RBAC por roles (`RolesGuard`: `ADMIN`, `KINESIOLOGO`, `COACH`, `PATIENT`), hash `bcrypt` (salt 10) y `ValidationPipe` estricto (`whitelist`, `forbidNonWhitelisted`)
+- **Integraciones:** Mercado Pago Orders API + Payment Bricks (`@mercadopago/sdk-react`), Web Push (`web-push` VAPID) y reactivación por enlaces dinámicos WhatsApp (`wa.me`)
+- **Documentación OpenAPI:** Swagger interactivo en `/api/docs` y Health Check en `/api/v1/health`
 
 ---
 
+## 📋 Módulos e Historias de Usuario Implementadas (HU-01 a HU-26)
+
+### 🖥️ Gestión Clínica y Administrativa (Web PC)
+- **HU-01 · Agenda & Bloques Horarios:** Configuración de bloques semanales (`KINE_BOX` / `FUNCTIONAL`), profesionales y aforos.
+- **HU-02 · Parrilla Diaria y Asistencia:** Control en tiempo real de citas con marcado de *Asistió* (`ATTENDED`) o *No-Show* (`NO_SHOW`).
+- **HU-05 · Ficha Clínica Evolutiva (SOAP, EVA, ROM):** Creación, edición (`PATCH`) y eliminación (`DELETE`) de evaluaciones clínicas con dolor EVA (`1–10`) y movilidad ROM (`0°–360°`).
+- **HU-07 · Trazabilidad Clínica al Entrenador:** Propagación automática de restricciones físicas hacia el perfil visible para coaches, degradando rutinas aprobadas (`approved` → `draft`) ante cualquier cambio clínico.
+- **HU-10 · Dashboard de Métricas & Riesgo No-Show:** Panel `AdminRiskDashboard` para detectar alumnos con ≥ 3 inasistencias consecutivas, liberar cupos y reactivar contacto vía WhatsApp (`wa.me`).
+
+### 📱 Experiencia del Paciente (Web & App Móvil)
+- **HU-03 · Agendamiento Autónomo:** Grilla con vista carrusel / lista compacta (`360px+`), reserva atómica y descuento de saldo de paquete vigente.
+- **HU-04 · Regla de 3 Horas (Cancelación y Reagendamiento):**
+  - Cancelación con ≥ 3 h de anticipación: libera el cupo y reembolsa `+1` sesión al paquete original (`isRefunded = true`).
+  - Cancelación con < 3 h: libera el cupo sin reembolso (`isRefunded = false`).
+  - Reagendamiento permitido con ≥ 3 h dentro de la vigencia del paquete.
+- **HU-06 · Curvas de Evolución Kinésica:** Visualización gráfica del descenso de dolor EVA y ganancia de movilidad ROM.
+- **HU-11 · Confirmación, Credencial QR y Recordatorios:** Confirmación previa (ventana de 90 min), tarjeta digital con QR (`PROFUNCIONAL:<id>`), exportación iCal/Google Calendar y notificaciones Web Push (VAPID).
+
+### 💳 Pasarela de Pagos Mercado Pago (HU-20 a HU-26)
+- **Checkout Embebido On-Site:** Modal con `@mercadopago/sdk-react` (Payment Bricks), selector de tarjetas sandbox y Device Fingerprinting (`X-Meli-Session-Id`).
+- **Orders API & Multitarjeta Chile:** Mapeo automático `visa`/`master` de débito a `debvisa`/`debmaster` (1 cuota), manejo de prepago sin `installments`, idempotencia (`X-Idempotency-Key`) y acreditación automática de paquetes en Neon PostgreSQL con vigencia de 30 días y registro en `ActivityLog`.
+
 ---
 
-## 🚀 Guía Rápida de Instalación y Ejecución de Comandos
+## 🚀 Guía Rápida de Desarrollo Local
 
-> ⚠️ **REGLA IMPORTANTE:** El **Bloque 1** contiene los comandos de instalación y configuración inicial que se ejecutan **SOLO UNA VEZ** al clonar el proyecto por primera vez. Para el trabajo diario de desarrollo únicamente requieres el **Bloque 2**.
-
----
-
-### 📌 Bloque 1: Configuración Inicial 📦 *(SE EJECUTA SOLO UNA VEZ)*
-
-Ejecuta esta secuencia únicamente la primera vez que descargues o clones el proyecto en una máquina nueva:
+### 1. Configuración Inicial *(solo la primera vez)*
 
 ```bash
-# 1. Instalar dependencias de Frontend y Backend
-npm install
+# 1. Instalar dependencias de Frontend (requiere --legacy-peer-deps) y Backend
+npm install --legacy-peer-deps
 cd backend && npm install && cd ..
 
-# 2. Copiar archivos de variables de entorno de desarrollo (.env)
+# 2. Copiar plantillas de variables de entorno y completar credenciales reales
 cp .env.example .env
 cp backend/.env.example backend/.env
 
-# 3. Generar el Cliente Prisma ORM para PostgreSQL
-cd backend && npx prisma generate && cd ..
-```
-
----
-
-### 🚀 Bloque 2: Ejecución Diaria / Desarrollo Habitual 💻
-
-Para iniciar la aplicación durante el desarrollo cotidiano:
-
-#### 🖥️ Opción A: Iniciar Frontend (Programa PC & App Web Móvil)
-
-```bash
-npm run dev
-```
-
-- **Acceso Local PC**: **`http://localhost:5173`**
-- **Acceso Celular (Misma red Wi-Fi)**: Ingresa la IP local mostrada en pantalla (Ej: `http://192.168.0.4:5173`).
-
-#### ⚙️ Opción B: Iniciar API Backend NestJS (Persistencia real con PostgreSQL)
-
-```bash
-cd backend 
-npm run start:dev
-```
-
-- **Servidor API REST**: **`http://localhost:3000`**
-- **Documentación Swagger API**: **`http://localhost:3000/api`**
-
----
-
-### 🛠️ Bloque 3: Comandos Avanzados y Operaciones Opcionales
-
-Utiliza estos comandos únicamente cuando requieras compilar la app, generar ejecutables móviles nativos o desplegar infraestructura en AWS:
-
-#### 🏗️ Compilación para Producción (Build)
-
-```bash
-# Compilar Frontend (Genera carpeta /dist)
-npm run build
-
-# Compilar Backend NestJS (Genera carpeta /backend/dist)
-cd backend && npm run build && cd ..
-```
-
-#### 📱 Guía Paso a Paso: Descarga Pública y Publicación en Google Play Store (Android) y Apple App Store (iPhone)
-
-El proyecto cuenta con las plataformas nativas inicializadas en `/android` y `/ios` bajo el identificador oficial **`com.profuncional.app`**, además de soporte **PWA** y compilación automática en la nube mediante `.github/workflows/build-mobile-apk.yml`.
-
----
-
-##### 🟢 Opción 1: Descarga Pública Inmediata y Gratuita (Sin pagar cuentas de tienda)
-
-Cualquier persona puede instalar la aplicación hoy mismo en Android o iPhone siguiendo estos pasos:
-
-1. **Subir cambios al repositorio (`main`) para disparar la compilación en la nube**:
-   ```bash
-   git add .
-   git commit -m "build: actualizar instaladores móviles Android e iOS"
-   git push origin main
-   ```
-2. **Publicación automática en GitHub Releases**:
-   - Al hacer `git push`, el workflow **Build Mobile Android & iOS** compila automáticamente en la nube (sin requerir Android Studio ni Mac en tu PC) y publica los archivos en la sección **Releases (`latest`)** de tu repositorio GitHub.
-3. **Cómo la descarga cualquier usuario en Android (`.APK` Directo)**:
-   - Compartiendo el enlace público directo (no pide cuenta de GitHub):
-     `https://github.com/RGVenegas/Pro-Funcional/releases/latest/download/ProFuncional-Android.apk`
-   - O entrando a la web de ProFuncional y tocando **"Descargar APK"** o escaneando el **Código QR** en pantalla.
-   - Al abrir el archivo `.apk` descargado en el teléfono, el usuario autoriza *"Instalar aplicaciones desconocidas"* y presiona **Instalar**.
-4. **Cómo la instala cualquier usuario en iPhone / iOS (PWA Instalable)**:
-   - Abre la URL web de ProFuncional desde **Safari** en el iPhone.
-   - Toca el aviso emergente **"Instalar en iPhone"** (o el botón **Compartir** de Safari $\rightarrow$ **"Agregar a pantalla de inicio"**).
-   - La app queda instalada en el inicio del iPhone con su ícono oficial, pantalla completa (sin barras de navegador) y soporte offline.
-
----
-
-##### 🤖 Opción 2: Paso a Paso para Publicar en Google Play Store (Android)
-
-Google Play exige subir un archivo **`.aab` (Android App Bundle)** firmado digitalmente. El proyecto ya lo genera automáticamente.
-
-1. **Crear cuenta de desarrollador en Google Play Console**:
-   - Ingresa a [Google Play Console](https://play.google.com/console) y registra tu cuenta de desarrollador (pago único de **\$25 USD**).
-2. **(Opcional pero recomendado) Generar tu llave privada de firma (`Keystore`) permanente**:
-   - Si deseas conservar tu propia llave para futuras actualizaciones en Play Store, ejecuta una sola vez:
-     ```bash
-     keytool -genkeypair -v -keystore profuncional-release.keystore -alias profuncional -keyalg RSA -keysize 2048 -validity 10000
-     ```
-   - En tu repositorio de GitHub ve a **Settings $\rightarrow$ Secrets and variables $\rightarrow$ Actions** y agrega:
-     - `ANDROID_KEYSTORE_BASE64`: Contenido del archivo `.keystore` convertido a Base64.
-     - `ANDROID_KEYSTORE_PASSWORD`: Contraseña de tu keystore.
-     - `ANDROID_KEY_ALIAS`: `profuncional`
-     - `ANDROID_KEY_PASSWORD`: Contraseña de la llave.
-   - *(Si no configuras estos secretos, el workflow de GitHub Actions genera un keystore automáticamente para que la compilación nunca falle).*
-3. **Obtener el archivo `ProFuncional-PlayStore.aab`**:
-   - **Vía Nube (Recomendado)**: Ve a la pestaña **Releases** o **Actions** de tu repositorio en GitHub y descarga **`ProFuncional-PlayStore.aab`**.
-   - **Vía PC Local (Con Android Studio + JDK 17)**:
-     ```bash
-     npm run mobile:sync
-     npm run mobile:open
-     ```
-     En Android Studio ve a *Build $\rightarrow$ Generate Signed Bundle / APK $\rightarrow$ Android App Bundle (.aab)*.
-4. **Subir a Google Play Console**:
-   - En Play Console haz clic en **"Crear aplicación"** $\rightarrow$ Nombre: `ProFuncional`, Idioma: `Español (Chile / Latinoamérica)`, Tipo: `Aplicación`, Gratis/Pago: `Gratis`.
-   - En el menú lateral ve a **Producción** (o *Prueba cerrada / interna*) $\rightarrow$ **Crear nueva versión**.
-   - Sube el archivo **`ProFuncional-PlayStore.aab`**.
-   - Completa la **Ficha de Play Store** (descripción, ícono de 512x512 en `public/icon-512.png`, capturas de pantalla, clasificación de contenido y política de privacidad) y presiona **Enviar a revisión**.
-
----
-
-##### 🍎 Opción 3: Paso a Paso para Publicar en Apple App Store (iPhone / iPad)
-
-Apple exige una cuenta en el **Apple Developer Program** y firmar el proyecto nativo `/ios` con certificados de Apple antes de enviarlo a **App Store Connect**.
-
-1. **Inscribirse en el Apple Developer Program**:
-   - Regístrate en [Apple Developer Program](https://developer.apple.com/programs/) (**\$99 USD anuales**).
-2. **Sincronizar el proyecto nativo iOS**:
-   - Todos los archivos nativos de Xcode, ícono de `1024x1024 px` sin canal alfa (`ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`), Splash Screens y configuración de cifrado (`ITSAppUsesNonExemptEncryption = false` en `Info.plist`) ya están generados en la carpeta `/ios`.
-   - Si modificas el frontend o los íconos, sincroniza con:
-     ```bash
-     npm run mobile:build:ios
-     # Si necesitas regenerar íconos de Android e iOS desde public/logo.png:
-     powershell -ExecutionPolicy Bypass -File scripts/generate-android-assets.ps1
-     ```
-3. **Crear el registro de la App en App Store Connect**:
-   - Entra a [App Store Connect](https://appstoreconnect.apple.com/) $\rightarrow$ **Mis Apps $\rightarrow$ (+ Nueva App)**.
-   - Selecciona plataforma **iOS**, Nombre: `ProFuncional`, Idioma principal: `Spanish`, **Bundle ID**: `com.profuncional.app` y SKU: `PROFUNCIONAL-01`.
-4. **Firmar y enviar la compilación a App Store Connect**:
-   - **Opción A — Desde una Mac con Xcode**:
-     1. Ejecuta `npm run mobile:open:ios` (abre `ios/App/App.xcodeproj` en Xcode).
-     2. En Xcode selecciona el proyecto **App** $\rightarrow$ pestaña **Signing & Capabilities** $\rightarrow$ marca *Automatically manage signing* y elige tu **Team** de Apple Developer.
-     3. En la barra superior elige como destino **Any iOS Device (arm64)** y ve al menú **Product $\rightarrow$ Archive**.
-     4. Al finalizar el archivo, haz clic en **Distribute App $\rightarrow$ App Store Connect $\rightarrow$ Upload**.
-   - **Opción B — Sin tener Mac física (Usando GitHub Actions `macos-14` o Codemagic)**:
-     - El job `build-ios` en `.github/workflows/build-mobile-apk.yml` ya compila el proyecto en un servidor **macOS 14 con Xcode** en GitHub Actions y genera el artefacto `ProFuncional-iOS-AppStore-IPA`.
-     - Puedes conectar tu repositorio a [Codemagic](https://codemagic.io/) (tiene capa gratuita con Mac) o agregar tu certificado `.p12` y *Provisioning Profile* de Apple en GitHub Actions para que suba el `.ipa` directamente a **TestFlight / App Store Connect** en cada push.
-5. **Publicar en la tienda**:
-   - Una vez procesado el build en **App Store Connect**, agrégalo a la versión `1.0`, adjunta las capturas de pantalla de iPhone y presiona **Submit for Review**.
-
-#### ☁️ Despliegue de Infraestructura AWS con Terraform
-
-```bash
-cd terraform
-cp terraform.tfvars.example terraform.tfvars   # Edita tus credenciales AWS
-terraform init && terraform plan && terraform apply -auto-approve
+# 3. Generar el cliente Prisma ORM (y opcionalmente sincronizar/cargar datos iniciales)
+cd backend
+npx prisma generate
+# npx prisma db push
+# npx prisma db seed
 cd ..
 ```
 
-#### 🔄 Workflows de CI/CD Automatizados en GitHub Actions
+### 2. Ejecución Diaria en Local
 
-Al realizar un `git push` a `main`, GitHub Actions ejecuta los pipelines en `.github/workflows/`.
+#### Backend NestJS (Terminal 1)
+```bash
+cd backend
+npm run start:dev
+```
+- **API REST:** `http://localhost:3001/api`
+- **Swagger OpenAPI:** `http://localhost:3001/api/docs`
+- **Health Check:** `http://localhost:3001/api/v1/health`
 
-- **Secretos requeridos en GitHub Repository (`Settings -> Secrets and variables -> Actions`)**:
-  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`.
+#### Frontend React + Vite (Terminal 2)
+```bash
+npm run dev
+```
+- **Acceso Local PC:** `http://localhost:5173` *(con proxy automático `/api` → `http://127.0.0.1:3001`)*
+- **Acceso en red local Wi-Fi:** `http://<TU_IP_LOCAL>:5173`
 
----
-
-## 🧪 Pruebas y Validación — Hito 3 UNAB
-
-Para ejecutar las pruebas en vivo, primero levanta el backend (`cd backend && npm run start:dev`) y luego ejecuta cualquiera de los siguientes comandos desde la raíz del proyecto:
+### 3. Compilación para Producción
 
 ```bash
-# 🌟 Ejecutar TODAS las suites juntas (Orquestador Maestro en 15s):
-node scripts/run-all-tests.mjs
+# Frontend (genera /dist)
+npm run build
 
-# 🧪 Pruebas Funcionales Generales (Logins, JWT, Health):
-node scripts/run-functional-tests.mjs
-
-# 🛡️ Pruebas de Seguridad y Privilegios RBAC (Guards, 403 Forbidden):
-node scripts/run-security-rbac-tests.mjs
-
-# 🩺 Pruebas de Ficha Clínica Kinésica (SOAP, dolor EVA 1-10 y ROM °):
-node scripts/run-clinical-tests.mjs
-
-# 📋 Pruebas de Reglas de Negocio, Cancelaciones 3h y Saldos:
-node scripts/run-business-rules-tests.mjs
-
-# 💳 Pruebas de Pasarela de Pagos Mercado Pago y Webhooks:
-node scripts/run-payments-tests.mjs
-
-# 🚀 Pruebas No Funcionales (Carga con 50 usuarios concurrentes):
-node scripts/run-load-tests.mjs
+# Backend (genera /backend/dist)
+cd backend && npm run build && cd ..
 ```
 
-> 📄 **Guía detallada:** Consulta [COMANDOS_PRUEBAS.md](file:///d:/Codigos%20de%20prueba/Pro-Funcional/COMANDOS_PRUEBAS.md).  
-> 📂 **Evidencias generadas:** Se guardan automáticamente en [evidencias/](file:///d:/Codigos%20de%20prueba/Pro-Funcional/evidencias/).
+---
+
+## ☁️ Despliegue en Producción (Render + Vercel + Neon)
+
+1. **Base de Datos (Neon):** mantén tus cadenas `DATABASE_URL` y `DIRECT_URL` de Neon PostgreSQL (`sslmode=require`).
+2. **Backend (Render):**
+   - Configurado en [`render.yaml`](./render.yaml) (`Root Directory: backend`, región `Ohio`, plan `Free`).
+   - **Build Command:** `npm ci --include=dev && npx prisma generate && npm run build`
+   - **Start Command:** `npm run start:prod`
+   - **Health Check Path:** `/api/v1/health`
+   - **Variables de entorno en Render:** `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` *(opcionales para push: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`)*.
+3. **Frontend (Vercel):**
+   - Configurado en [`vercel.json`](./vercel.json) (`Framework Preset: Vite`, `Root Directory: ./`).
+   - **Variables de entorno en Vercel:**
+     - `VITE_API_URL` = `https://pro-funcional.onrender.com/api`
+     - `VITE_MP_PUBLIC_KEY` = *(tu Public Key de Mercado Pago)*
+4. **Actualizaciones automáticas:** cada `git push` a `main` actualiza automáticamente Vercel, Render y genera un nuevo APK Android en GitHub Releases.
+
+*(Nota: la carpeta [`terraform/`](./terraform/) se conserva en el repositorio como referencia declarativa IaC opcional para arquitecturas alternativas.)*
 
 ---
 
-El sistema incluye perfiles preconfigurados para pruebas de evaluación:
+## 📱 App Móvil (Android APK / Play Store & iOS)
 
-| Perfil                                          | Correo de Acceso              | Contraseña Válida                  | Paquete / Rol                       |
-| :---------------------------------------------- | :---------------------------- | :----------------------------------- | :---------------------------------- |
-| **Paciente (Demostración Genérica)**    | `pablito.loncon@gmail.com`  | `password123` *(o `12345678`)* | Pack Recuperación Activa (8 ses)   |
-| **Paciente (LCA / Readaptación)**        | `camila.gonzalez@gmail.com` | `password123` *(o `12345678`)* | Pack Recuperación Activa (8 ses)   |
-| **Paciente (Tendinopatía / Funcional)**  | `juan.perez@gmail.com`      | `password123` *(o `12345678`)* | Pack Readaptación Total (12 ses)   |
-| **Paciente (Hombro doloroso)**            | `matias.rojas@gmail.com`    | `password123` *(o `12345678`)* | Pack Básico Kinesiológico (4 ses) |
-| **Personal Staff (Kinesiólogo / Admin)** | `admin@profuncional.cl`     | `admin1234`                        | Programa PC Staff                   |
+El proyecto cuenta con proyectos nativos inicializados en `/android` y `/ios` bajo el identificador **`com.profuncional.app`** y compilación automática en [`.github/workflows/build-mobile-apk.yml`](./.github/workflows/build-mobile-apk.yml).
+
+### Descarga Pública Directa (Sin cuentas de tienda)
+- **Android (`.apk` directo conectado por HTTPS a Render + Neon):**
+  `https://github.com/RGVenegas/Pro-Funcional/releases/latest/download/ProFuncional-Android.apk`
+  *(También disponible desde el botón **"Google Play / APK Android"** o escaneando el **Código QR** al abrir la web en PC/navegador.)*
+- **iPhone / iOS (PWA instalable):** abre la URL de Vercel en **Safari** → **Compartir** → **"Agregar a pantalla de inicio"**.
+- Si cambias la URL del backend en el futuro, puedes definir `VITE_API_URL` y `VITE_MP_PUBLIC_KEY` en **GitHub Settings → Secrets and variables → Actions → Variables**.
+
+### Publicación en Tiendas (Google Play & Apple App Store)
+- **Google Play Store:** descarga `ProFuncional-PlayStore.aab` desde **GitHub Releases** (o compílalo localmente con `npm run mobile:sync && npm run mobile:open` en Android Studio + JDK 21) y súbelo a [Google Play Console](https://play.google.com/console). Opcionalmente configura `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD` en GitHub Secrets para firmar con tu propia llave permanente.
+- **Apple App Store:** sincroniza con `npm run mobile:build:ios`, abre `/ios/App/App.xcodeproj` en Xcode (`npm run mobile:open:ios`), firma con tu cuenta de [Apple Developer](https://developer.apple.com/programs/) o ejecuta el workflow manual `workflow_dispatch` (`build-ios` en `macos-14`) para generar `ProFuncional-iOS-Unsigned.ipa`.
 
 ---
 
-## 📚 Documentación de Referencia en el Repositorio
+## 🧪 Pruebas y Validación
 
-- **Evidencias de Pruebas y Controles**: [`docs/HU-evidencias.md`](<file:///d:/Codigos%20de%20prueba/Pro-Funcional/docs/HU-evidencias.md>) y [`docs/sprint3.md`](<file:///d:/Codigos%20de%20prueba/Pro-Funcional/docs/sprint3.md>)
-- **Spike Técnico de Infraestructura**: [`docs/spike-infraestructura-costes.md`](<file:///d:/Codigos%20de%20prueba/Pro-Funcional/docs/spike-infraestructura-costes.md>)
-- **Propuestas de Arquitectura e Ideas Futuras**: [`docs/ideas-a-implementar.md`](<file:///d:/Codigos%20de%20prueba/Pro-Funcional/docs/ideas-a-implementar.md>)
+### Pruebas Unitarias (sin requerir servidor encendido — 48/48 aprobadas)
+```bash
+npm run test:unit
+```
+Ejecuta las **8 suites (48 tests)** en [`tests/unit/`](./tests/unit/) cubriendo fechas/zonas horarias, ciclos de membresía, dominio clínico SOAP/EVA/ROM, políticas de reserva 3h, normalización Mercado Pago, autenticación `bcrypt`, exportación iCal/WhatsApp y cola offline.
+
+### Pruebas de Integración, Seguridad, Resiliencia y Carga
+Con el backend corriendo en local (`cd backend && npm run start:dev`), o indicando `API_URL=https://pro-funcional.onrender.com/api`:
+
+```bash
+# Ejecutar todas las suites de integración API (28 casos):
+npm run test:all
+
+# Suites individuales:
+npm run test:functional   # Login, JWT, Health Check y bloques
+npm run test:security     # RBAC Guards (401/403) y Mass Assignment (400)
+npm run test:clinical     # Ficha SOAP y validación de límites EVA/ROM
+npm run test:business     # Regla de 3 horas, paquetes y fechas pasadas
+npm run test:payments     # Mercado Pago Checkout API, Webhooks e idempotencia
+npm run test:resilience   # Fallo de dependencias, rollback BD y desconexión TCP
+npm run test:load         # Carga concurrente (50 VUs / 1.000 peticiones)
+```
+
+> 📄 **Guía detallada de comandos:** [`COMANDOS_PRUEBAS.md`](./COMANDOS_PRUEBAS.md)  
+> 📂 **Evidencias forenses:** [`evidencias/`](./evidencias/)
+
+---
+
+## 👥 Cuentas de Demostración (Seed en Neon PostgreSQL)
+
+Definidas en [`backend/prisma/seed.ts`](./backend/prisma/seed.ts):
+
+| Perfil | Correo de Acceso | Contraseña | Rol / Paquete |
+| :--- | :--- | :--- | :--- |
+| **Administrador (Web PC)** | `admin@profuncional.cl` | `admin1234` | `ADMIN` — Panel Staff |
+| **Kinesiólogo (Web PC)** | `andres.morales@profuncional.cl` | `admin1234` | `KINESIOLOGO` — Fichas SOAP / Staff |
+| **Paciente (Tendinopatía / Funcional)** | `juan.perez@gmail.com` | `password123` | `PATIENT` — Pack Readaptación Total (12 ses) |
+| **Paciente (Post-op LCA)** | `camila.gonzalez@gmail.com` | `password123` | `PATIENT` — Pack Recuperación Activa (8 ses) |
+| **Paciente (Plan Vencido)** | `matias.rojas@gmail.com` | `password123` | `PATIENT` — Pack Básico Kinesiológico (4 ses) |

@@ -1,7 +1,7 @@
 {
   "name": "pro-funcional-backend",
   "version": "1.0.0",
-  "description": "Backend API REST en NestJS con PostgreSQL (Supabase / Prisma) para ProFuncional",
+  "description": "Backend API REST en NestJS con PostgreSQL (Neon / Prisma) para ProFuncional",
   "author": "ProFuncional Team",
   "private": true,
   "license": "UNLICENSED",

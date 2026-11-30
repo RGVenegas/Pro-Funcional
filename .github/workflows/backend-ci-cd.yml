@@ -1,4 +1,4 @@
-name: Backend CI/CD Pipeline (AWS ECS Fargate)
+name: Backend CI (NestJS & Prisma)
 
 on:
   push:
@@ -14,80 +14,32 @@ on:
       - 'backend/**'
 
 jobs:
-  build-and-test:
-    name: Lint, Test & Verification
+  build-and-verify:
+    name: Typecheck, Prisma & NestJS Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Código Fuente
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: 'backend/package-lock.json'
 
       - name: Instalar Dependencias de Backend
-        run: |
-          cd backend
-          npm ci
+        working-directory: backend
+        run: npm ci
 
       - name: Generar Cliente Prisma
-        run: |
-          cd backend
-          npx prisma generate
+        working-directory: backend
+        run: npx prisma generate
 
-      - name: Compilar Proyecto Backend (NestJS)
-        run: |
-          cd backend
-          npm run build
+      - name: Validar Tipos TypeScript
+        working-directory: backend
+        run: npx tsc --noEmit
 
-  deploy-to-aws-ecs:
-    name: Build Docker, ECR Push & ECS Deployment
-    needs: build-and-test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Código Fuente
-        uses: actions/checkout@v4
-
-      - name: Configurar Credenciales de AWS
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
-          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
-
-      - name: Login en Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Asegurar que el Repositorio ECR Exista
-        env:
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY || 'profuncional-backend' }}
-          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
-        run: |
-          aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" 2>/dev/null || \
-          aws ecr create-repository --repository-name "$ECR_REPOSITORY" --region "$AWS_REGION"
-
-      - name: Build, Tag & Push de la Imagen Docker a ECR
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY || 'profuncional-backend' }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          cd backend
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -t $ECR_REGISTRY/$ECR_REPOSITORY:latest .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
-
-      - name: Actualizar Servicio ECS Fargate (Rolling Update Zero Downtime)
-        env:
-          CLUSTER_NAME: ${{ secrets.ECS_CLUSTER || 'profuncional-prod-cluster' }}
-          SERVICE_NAME: ${{ secrets.ECS_SERVICE || 'profuncional-prod-service' }}
-        run: |
-          aws ecs update-service --cluster $CLUSTER_NAME --service $SERVICE_NAME --force-new-deployment 2>/dev/null || \
-          echo "Aviso: Servicio/Cluster ECS no encontrado o no configurado. Imagen Docker publicada correctamente en ECR."
+      - name: Compilar Backend NestJS
+        working-directory: backend
+        run: npm run build

@@ -6,6 +6,8 @@ backend/dist/
 *.local
 .env
 .env.*
+!.env.example
+!backend/.env.example
 backend/.env
 archivos de carga/
 presentaciones_e_informes
