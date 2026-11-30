@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Download, Share2, X, Smartphone, CheckCircle2, QrCode, ExternalLink } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { isInstalledApp } from '../../utils/capacitorBridge';
 
 export const APK_DIRECT_DOWNLOAD_URL =
   'https://github.com/RGVenegas/Pro-Funcional/releases/latest/download/ProFuncional-Android.apk';
@@ -16,7 +17,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export const PWAInstallPrompt: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isStandalone, setIsStandalone] = useState<boolean>(false);
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => isInstalledApp());
   const [isIOS, setIsIOS] = useState<boolean>(false);
   const [showIOSGuide, setShowIOSGuide] = useState<boolean>(false);
   const [showQRModal, setShowQRModal] = useState<boolean>(false);
@@ -24,13 +25,13 @@ export const PWAInstallPrompt: React.FC = () => {
   const [installedSuccess, setInstalledSuccess] = useState<boolean>(false);
 
   useEffect(() => {
-    // Detectar si ya está instalada / abierta como standalone
-    const isStandaloneMode = 
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
-      document.referrer.includes('android-app://');
+    // Detectar si ya está instalada (APK nativo Capacitor o PWA standalone)
+    const isStandaloneMode = isInstalledApp();
 
-    setIsStandalone(Boolean(isStandaloneMode));
+    setIsStandalone(isStandaloneMode);
+    if (isStandaloneMode) {
+      return;
+    }
 
     // Detectar iOS
     const userAgent = window.navigator.userAgent.toLowerCase();

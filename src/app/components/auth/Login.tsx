@@ -3,6 +3,7 @@ import { ArrowRight, Check, Download, Eye, EyeOff, LockKeyhole, Mail, Smartphone
 import { getMembers } from '../../data/gymStore';
 import { apiEnabled, request, setToken, syncAndRefresh } from '../../data/api';
 import { APK_DIRECT_DOWNLOAD_URL } from '../shared/PWAInstallPrompt';
+import { isInstalledApp, isMobileAppOnly } from '../../utils/capacitorBridge';
 
 type AccessMode = 'member' | 'staff';
 export type AuthRole = 'user' | 'admin';
@@ -34,11 +35,14 @@ const modeCopy: Record<AccessMode, { eyebrow: string; title: string; description
 import { Logo } from '../shared/Logo';
 
 export function Login({ onAuthenticated }: LoginProps) {
+  const installedApp = isInstalledApp();
+  const memberOnlyApp = isMobileAppOnly();
   const [mode, setMode] = useState<AccessMode>('member');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [formError, setFormError] = useState('');
-  const copy = modeCopy[mode];
+  const effectiveMode: AccessMode = memberOnlyApp ? 'member' : mode;
+  const copy = modeCopy[effectiveMode];
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -62,13 +66,19 @@ export function Login({ onAuthenticated }: LoginProps) {
           const backendRole = String(res.user.role || '').toUpperCase();
           const isStaffRole = ['ADMIN', 'KINESIOLOGO', 'COACH'].includes(backendRole);
 
-          if (mode === 'staff' && !isStaffRole) {
+          if (memberOnlyApp && isStaffRole) {
+            setToken('');
+            setFormError('La app móvil es exclusiva para Miembros. El acceso de Personal y Administración está disponible solo desde la web en PC.');
+            setIsSubmitted(false);
+            return;
+          }
+          if (effectiveMode === 'staff' && !isStaffRole) {
             setToken('');
             setFormError('Esta cuenta corresponde a un Miembro. Cambia a la pestaña "Miembro" para ingresar.');
             setIsSubmitted(false);
             return;
           }
-          if (mode === 'member' && isStaffRole) {
+          if (effectiveMode === 'member' && isStaffRole) {
             setToken('');
             setFormError('Esta cuenta corresponde a Personal del centro. Cambia a la pestaña "Personal" para ingresar.');
             setIsSubmitted(false);
@@ -106,7 +116,7 @@ export function Login({ onAuthenticated }: LoginProps) {
 
     // 2. Respaldo offline/demo local únicamente cuando el servidor backend no está accesible
     let user: AuthUser;
-    if (mode === 'staff') {
+    if (effectiveMode === 'staff') {
       const allowedStaffEmails = [
         'admin@profuncional.cl',
         'andres.morales@profuncional.cl',
@@ -158,10 +168,11 @@ export function Login({ onAuthenticated }: LoginProps) {
       };
     }
 
-    onAuthenticated(mode === 'staff' ? 'admin' : 'user', user);
+    onAuthenticated(effectiveMode === 'staff' ? 'admin' : 'user', user);
   };
 
   const selectMode = (nextMode: AccessMode) => {
+    if (memberOnlyApp && nextMode === 'staff') return;
     setMode(nextMode);
     setFormError('');
     setIsSubmitted(false);
@@ -190,45 +201,49 @@ export function Login({ onAuthenticated }: LoginProps) {
               ))}
             </div>
 
-            <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00E676]">
-                <Smartphone className="h-4 w-4" />
-                <span>Disponible para iPhone y Android</span>
+            {!installedApp && (
+              <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00E676]">
+                  <Smartphone className="h-4 w-4" />
+                  <span>Disponible para iPhone y Android</span>
+                </div>
+                <p className="mt-1 text-xs text-white/60">
+                  Descarga la aplicación móvil oficial para agendar tus horas y llevar tu pase QR en el teléfono.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  <a
+                    href={APK_DIRECT_DOWNLOAD_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#00E676] px-3.5 py-2 text-xs font-extrabold text-[#030f1d] shadow-md shadow-[#00E676]/20 transition-all hover:bg-[#00E676]/90"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Google Play / APK Android</span>
+                  </a>
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80">
+                    <span>🍎 App Store / iOS (Safari → Agregar a Inicio)</span>
+                  </span>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-white/60">
-                Descarga la aplicación móvil oficial para agendar tus horas y llevar tu pase QR en el teléfono.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                <a
-                  href={APK_DIRECT_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#00E676] px-3.5 py-2 text-xs font-extrabold text-[#030f1d] shadow-md shadow-[#00E676]/20 transition-all hover:bg-[#00E676]/90"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Google Play / APK Android</span>
-                </a>
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80">
-                  <span>🍎 App Store / iOS (Safari → Agregar a Inicio)</span>
-                </span>
-              </div>
-            </div>
+            )}
           </section>
 
           <section className="rounded-[1.75rem] border border-white/10 bg-[#0b1726]/90 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
-            <div className="mb-7 flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
-              {([
-                ['member', 'Miembro'],
-                ['staff', 'Personal'],
-              ] as const).map(([value, label]) => (
-                <button key={value} type="button" onClick={() => selectMode(value)} className={`flex-1 rounded-lg px-2 py-2.5 text-xs font-semibold transition-colors ${mode === value ? 'bg-[#00E676] text-[#030f1d] font-bold shadow-md shadow-[#00E676]/20' : 'text-white/50 hover:text-white'}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            {!memberOnlyApp && (
+              <div className="mb-7 flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
+                {([
+                  ['member', 'Miembro'],
+                  ['staff', 'Personal'],
+                ] as const).map(([value, label]) => (
+                  <button key={value} type="button" onClick={() => selectMode(value)} className={`flex-1 rounded-lg px-2 py-2.5 text-xs font-semibold transition-colors ${effectiveMode === value ? 'bg-[#00E676] text-[#030f1d] font-bold shadow-md shadow-[#00E676]/20' : 'text-white/50 hover:text-white'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="mb-6">
-              <h2 className="text-2xl font-bold tracking-[-0.04em]">{mode === 'staff' ? 'Acceso del equipo' : 'Bienvenido de nuevo'}</h2>
+              <h2 className="text-2xl font-bold tracking-[-0.04em]">{effectiveMode === 'staff' ? 'Acceso del equipo' : 'Bienvenido de nuevo'}</h2>
               <p className="mt-2 text-sm text-white/45">Usa tus credenciales para continuar.</p>
             </div>
 

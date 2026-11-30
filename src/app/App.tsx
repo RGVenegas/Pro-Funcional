@@ -19,7 +19,7 @@ import { AdminSidebar } from './components/navigation/AdminSidebar';
 import { UserBottomNav } from './components/navigation/UserBottomNav';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { PWAInstallPrompt } from './components/shared/PWAInstallPrompt';
-import { initCapacitorBridge } from './utils/capacitorBridge';
+import { initCapacitorBridge, isMobileAppOnly } from './utils/capacitorBridge';
 import { setToken } from './data/api';
 
 import { Logo } from './components/shared/Logo';
@@ -30,8 +30,16 @@ type AdminView = 'dashboard' | 'members' | 'member-detail' | 'schedule' | 'risk'
 type UserView = 'home' | 'plan' | 'calendar' | 'training' | 'card' | 'profile';
 
 export default function App() {
+  const memberOnlyApp = isMobileAppOnly();
   const [role, setRole] = useState<Role | null>(() => {
-    return (sessionStorage.getItem('profuncional-auth-role') as Role) || null;
+    const saved = (sessionStorage.getItem('profuncional-auth-role') as Role) || null;
+    if (memberOnlyApp && saved === 'admin') {
+      setToken('');
+      sessionStorage.removeItem('profuncional-auth-role');
+      sessionStorage.removeItem('profuncional-auth-user');
+      return null;
+    }
+    return saved;
   });
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
@@ -99,6 +107,10 @@ export default function App() {
   }, [role, userView, adminView]);
 
   const handleAuthenticated = (nextRole: Role, user: AuthUser) => {
+    if (memberOnlyApp && nextRole === 'admin') {
+      setToken('');
+      return;
+    }
     setRole(nextRole);
     setCurrentUser(user);
     sessionStorage.setItem('profuncional-auth-role', nextRole);
